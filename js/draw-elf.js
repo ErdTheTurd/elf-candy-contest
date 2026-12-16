@@ -215,21 +215,12 @@ function drawHat(ctx, look, rx, ry, seed, metrics) {
     return;
   }
   if (kind === 'muffs') {
-    ctx.save();
-    ctx.strokeStyle = cloth.shade;
-    ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, -2, rx * 0.92, Math.PI * 1.04, -0.04, false);
-    ctx.stroke();
-    ctx.strokeStyle = cloth.color;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(0, -4, rx * 0.9, Math.PI * 1.08, -0.08, false);
-    ctx.stroke();
-    ctx.restore();
-    paintOval(ctx, -rx - 2, 4, 13, 15, cloth.color, cloth.shade, seed, { lump: 0.08 });
-    paintOval(ctx, rx + 3, 2, 13, 15, cloth.color, cloth.shade, seed + 1, { lump: 0.08 });
+    for (let i = 0; i < 5; i += 1) {
+      const a = Math.PI * 1.08 + (i / 4) * Math.PI * 0.84;
+      paintOval(ctx, Math.cos(a) * rx * 0.92, Math.sin(a) * rx * 0.42 - 4, 8, 7, cloth.color, cloth.shade, seed + i, { lump: 0.14 });
+    }
+    paintOval(ctx, -rx - 2, 4, 13, 15, cloth.color, cloth.shade, seed, { lump: 0.1 });
+    paintOval(ctx, rx + 3, 2, 13, 15, cloth.color, cloth.shade, seed + 1, { lump: 0.1 });
     metrics.top = -rx - 10;
     return;
   }
@@ -252,9 +243,9 @@ function drawHat(ctx, look, rx, ry, seed, metrics) {
 }
 
 function closedEye(ctx, x, y, w) {
-  ctx.beginPath();
-  ctx.arc(x, y + 1, w, 0.12 * Math.PI, 0.88 * Math.PI);
-  ctx.stroke();
+  paintOval(ctx, x, y + 2, w * 0.9, w * 0.28, PALETTE.ink, PALETTE.cocoa, 3, {
+    lump: 0.12, grain: false, shadow: false, highlight: false,
+  });
 }
 
 function drawEyes(ctx, look, pose, rx) {
@@ -306,15 +297,13 @@ function drawEyes(ctx, look, pose, rx) {
     ctx.arc(eye.x - 2, eye.y - 2, 1.6, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(42, 24, 20, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-spread - eyeRx, -eyeRy - 6);
-  ctx.lineTo(-spread + 4, -eyeRy - 8);
-  ctx.moveTo(spread - 5, -eyeRy - 7);
-  ctx.lineTo(spread + eyeRx, -eyeRy - 5);
-  ctx.stroke();
   ctx.restore();
+  paintOval(ctx, -spread, -eyeRy - 7, eyeRx * 0.7, 2.4, skin.shade, skin.shade, pose.seed, {
+    lump: 0.16, grain: false, shadow: false, highlight: false,
+  });
+  paintOval(ctx, spread, -eyeRy - 6, eyeRx * 0.65, 2.2, skin.shade, skin.shade, pose.seed + 1, {
+    lump: 0.16, grain: false, shadow: false, highlight: false,
+  });
 }
 
 function traceStar(ctx, x, y, r) {
@@ -365,26 +354,17 @@ function drawMouth(ctx, look, pose) {
       highlight: false,
     });
     if (look.mouth === 'tooth' || pose.chew === 1) {
-      ctx.fillStyle = PALETTE.sugar;
-      ctx.fillRect(-3.5, y - 5, 7, 6);
+      paintOval(ctx, 0, y - 2, 4, 3, PALETTE.sugar, PALETTE.straw, pose.seed, { lump: 0.1, grain: false, shadow: false });
     }
   } else if (look.mouth === 'pout') {
     paintOval(ctx, 0, y, 5, 4, skinOf(look).shade, PALETTE.ink, pose.seed, { grain: false, shadow: false, highlight: false });
   } else {
-    const width = look.mouth === 'grin' ? 16 : 11;
-    ctx.strokeStyle = skinOf(look).shade;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.arc(0, y - 4, width, 0.18 * Math.PI, 0.82 * Math.PI);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(42, 24, 20, 0.55)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(1, y - 2, width * 0.62, 0.25 * Math.PI, 0.75 * Math.PI);
-    ctx.stroke();
+    const width = look.mouth === 'grin' ? 14 : 10;
+    const skin = skinOf(look);
+    paintOval(ctx, 0, y + 1, width, 4.5, PALETTE.ink, PALETTE.cocoa, pose.seed, { lump: 0.12, grain: false, shadow: false, highlight: false });
+    paintOval(ctx, 0, y - 1.5, width * 0.7, 3, skin.color, skin.shade, pose.seed + 2, { lump: 0.1, grain: false, shadow: false, highlight: false });
     if (look.mouth === 'tooth') {
-      ctx.fillStyle = PALETTE.sugar;
-      ctx.fillRect(-3, y - 1, 6, 5);
+      paintOval(ctx, 0, y, 3.5, 2.4, PALETTE.sugar, PALETTE.straw, pose.seed, { lump: 0.1, grain: false, shadow: false });
     }
   }
   ctx.restore();
@@ -466,31 +446,20 @@ function drawBody(ctx, look, pose, fullness) {
   paintOval(ctx, 0, y, rx, ry, shirt, shirtShade, pose.seed, { lump: 0.045 });
 
   if (look.outfit === 'tunic') {
-    ctx.fillStyle = cloth.shade;
-    ctx.beginPath();
-    ctx.moveTo(-10, y - 8);
-    ctx.lineTo(0, y + 16);
-    ctx.lineTo(11, y - 6);
-    ctx.fill();
+    paintOval(ctx, 0, y + 2, 9, 20, cloth.shade, cloth.shade, pose.seed + 4, { lump: 0.12, highlight: false });
   } else if (look.outfit === 'sweater') {
-    ctx.save();
-    ctx.strokeStyle = cloth.shade;
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = 3;
     for (let i = 0; i < 3; i += 1) {
-      ctx.beginPath();
-      ctx.arc(0, y - 6 + i * 10, rx * 0.62, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
+      paintOval(ctx, 0, y - 8 + i * 12, rx * 0.55, 4, cloth.shade, cloth.shade, pose.seed + i, {
+        lump: 0.14, highlight: false, grain: false,
+      });
     }
-    ctx.restore();
   } else if (look.outfit === 'apron') {
     paintOval(ctx, 0, y + 6, rx * 0.62, ry * 0.72, PALETTE.cream, '#D7C3A4', pose.seed + 2, { lump: 0.05 });
     paintOval(ctx, 0, y + 16, 10, 8, cloth.color, cloth.shade, pose.seed, { lump: 0.08, grain: false });
   } else if (look.outfit === 'overalls') {
-    paintOval(ctx, 0, y + 10, rx * 0.92, ry * 0.7, cloth.color, cloth.shade, pose.seed + 2, { lump: 0.04 });
-    ctx.fillStyle = cloth.color;
-    ctx.fillRect(-30, -78, 11, 42);
-    ctx.fillRect(20, -78, 11, 42);
+    paintOval(ctx, 0, y + 10, rx * 0.92, ry * 0.7, cloth.color, cloth.shade, pose.seed + 2, { lump: 0.06 });
+    paintOval(ctx, -26, -62, 6, 22, cloth.color, cloth.shade, pose.seed + 5, { lump: 0.1, highlight: false });
+    paintOval(ctx, 24, -62, 6, 22, cloth.color, cloth.shade, pose.seed + 6, { lump: 0.1, highlight: false });
     paintOval(ctx, -24, -78, 7, 6, cloth.shade, cloth.shade, pose.seed, { grain: false, highlight: false });
     paintOval(ctx, 25, -78, 7, 6, cloth.shade, cloth.shade, pose.seed, { grain: false, highlight: false });
   }
@@ -513,33 +482,38 @@ function drawArm(ctx, from, to, cloth, skin, seed) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const len = Math.hypot(dx, dy) || 1;
-  const elbow = { x: mx + (-dy / len) * 12, y: my + (dx / len) * 12 };
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = cloth.shade;
-  ctx.lineWidth = 16;
-  ctx.beginPath();
-  ctx.moveTo(from.x + 1, from.y + 2);
-  ctx.lineTo(elbow.x + 1, elbow.y + 2);
-  ctx.lineTo(to.x + 1, to.y + 2);
-  ctx.stroke();
-  ctx.strokeStyle = cloth.color;
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.moveTo(from.x, from.y);
-  ctx.lineTo(elbow.x, elbow.y);
-  ctx.lineTo(to.x, to.y);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(247, 241, 228, 0.28)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(from.x - 2, from.y - 2);
-  ctx.lineTo(elbow.x - 2, elbow.y - 2);
-  ctx.lineTo(to.x - 2, to.y - 2);
-  ctx.stroke();
-  ctx.restore();
-  paintOval(ctx, to.x, to.y, 9, 8, skin.color, skin.shade, seed, { lump: 0.1 });
+  const elbow = { x: mx + (-dy / len) * 16, y: my + (dx / len) * 8 };
+  const samples = [];
+  for (let i = 0; i <= 14; i += 1) {
+    const t = i / 14;
+    const a = t < 0.5 ? from : elbow;
+    const b = t < 0.5 ? elbow : to;
+    const u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    samples.push({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+  }
+  const trace = (g) => {
+    const left = [];
+    const right = [];
+    samples.forEach((p, i) => {
+      const prev = samples[Math.max(0, i - 1)];
+      const next = samples[Math.min(samples.length - 1, i + 1)];
+      const vx = next.x - prev.x;
+      const vy = next.y - prev.y;
+      const mag = Math.hypot(vx, vy) || 1;
+      const rad = 9 + Math.sin(seed * 0.7 + i * 1.3) * 1.6;
+      left.push({ x: p.x + (-vy / mag) * rad, y: p.y + (vx / mag) * rad });
+      right.push({ x: p.x - (-vy / mag) * rad, y: p.y - (vx / mag) * rad });
+    });
+    g.beginPath();
+    g.moveTo(left[0].x, left[0].y);
+    for (let i = 1; i < left.length; i += 1) g.lineTo(left[i].x, left[i].y);
+    for (let i = right.length - 1; i >= 0; i -= 1) g.lineTo(right[i].x, right[i].y);
+    g.closePath();
+  };
+  paintCustom(ctx, trace, {
+    x: elbow.x, y: elbow.y, rx: 28, ry: 14, sx: 1.4, sy: 2,
+  }, cloth.color, cloth.shade, seed);
+  paintOval(ctx, to.x, to.y, 9, 8, skin.color, skin.shade, seed, { lump: 0.12 });
 }
 
 function hands(pose) {
@@ -570,6 +544,7 @@ export function drawElf(ctx, look, x, anchorY, scale, anim, pass = 'all') {
     ctx.fill();
     ctx.restore();
     drawBody(ctx, safe, pose, anim.fullness);
+    paintOval(ctx, 0, -86, 16, 11, skin.color, skin.shade, pose.seed + 8, { lump: 0.12 });
     ctx.save();
     ctx.translate(0, HEAD_Y + pose.bob);
     if (pose.chew === 1) ctx.scale(1.05, 0.93);

@@ -1,7 +1,7 @@
 import { HOUSE } from './catalog.js';
-import { frameOf, paintCustom, paintOval, traceOval, traceRoundRect } from './draw-clay.js';
+import { frameOf, paintCustom, paintOval, setClayFrame, traceOval, traceRoundRect } from './draw-clay.js';
 import { drawElf, drawPuff } from './draw-elf.js';
-import { PALETTE, PLANKS } from './palette.js';
+import { PALETTE } from './palette.js';
 import { mulberry32 } from './rng.js';
 
 const crumbRng = mulberry32(99);
@@ -15,71 +15,67 @@ const CRUMBS = Array.from({ length: 16 }, () => ({
 let roomCache = null;
 
 function paintRoom(ctx, w, h) {
-  let x = 0;
-  let i = 0;
-  while (x < w) {
-    const width = 42 + ((i * 37) % 30);
-    ctx.fillStyle = PLANKS[i % PLANKS.length];
-    ctx.fillRect(x, 0, width + 1, h);
-    ctx.strokeStyle = 'rgba(42, 24, 20, 0.16)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + width * 0.35, 0);
-    ctx.quadraticCurveTo(x + width * 0.55, h * 0.45, x + width * 0.32, h);
-    ctx.stroke();
-    if (i % 3 === 0) {
-      const ky = 80 + ((i * 97) % Math.max(1, Math.floor(h * 0.7)));
-      paintOval(ctx, x + width * 0.5, ky, 8, 6, 'rgba(42, 24, 20, 0.28)', 'rgba(42, 24, 20, 0.28)', i, {
-        lump: 0.2,
-        shadow: false,
-        highlight: false,
-        grain: false,
-      });
-    }
-    x += width;
-    i += 1;
-  }
-
-  const glow = ctx.createRadialGradient(w * 0.48, h * 0.16, 30, w * 0.5, h * 0.42, w * 0.72);
-  glow.addColorStop(0, 'rgba(247, 241, 228, 0.16)');
-  glow.addColorStop(1, 'rgba(247, 241, 228, 0)');
-  ctx.fillStyle = glow;
+  ctx.fillStyle = PALETTE.wall;
   ctx.fillRect(0, 0, w, h);
-
-  const windowX = Math.max(70, w - 108);
-  const windowY = 118;
-  const windowR = 46;
   ctx.save();
-  traceOval(ctx, windowX, windowY, windowR, windowR * 0.96, 4, 0.04);
+  ctx.fillStyle = PALETTE.pineDeep;
+  for (let i = 0; i < 80; i += 1) {
+    const x = (i * 97) % w;
+    const y = (i * 53) % h;
+    ctx.globalAlpha = 0.18 + (i % 3) * 0.06;
+    ctx.fillRect(x, y, 10 + (i % 5) * 4, 1.2);
+  }
+  ctx.restore();
+
+  ctx.fillStyle = PALETTE.clay;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.8);
+  ctx.quadraticCurveTo(w * 0.5, h * 0.72, w, h * 0.82);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.fill();
+
+  const windowX = Math.max(78, w - 118);
+  const windowY = 108;
+  paintOval(ctx, windowX, windowY, 58, 54, PALETTE.wood, PALETTE.cocoa, 5, { lump: 0.06, boil: false });
+  ctx.save();
+  traceOval(ctx, windowX, windowY, 42, 40, 4, 0.05);
   ctx.fillStyle = PALETTE.night;
   ctx.fill();
   ctx.clip();
-  ctx.fillStyle = PALETTE.paper;
-  const stars = [[-18, -16], [10, -22], [24, 6], [-8, 16], [4, 4], [-26, 8], [16, 22]];
-  for (const [sx, sy] of stars) {
+  paintOval(ctx, windowX - 10, windowY - 6, 14, 13, PALETTE.cream, PALETTE.straw, 6, { lump: 0.12, boil: false });
+  ctx.fillStyle = PALETTE.cream;
+  [[-16, 10], [12, 14], [18, -8], [-4, 18]].forEach(([sx, sy], i) => {
+    ctx.globalAlpha = 0.8;
     ctx.beginPath();
-    ctx.arc(windowX + sx, windowY + sy, sx > 0 ? 2.1 : 1.4, 0, Math.PI * 2);
+    ctx.arc(windowX + sx, windowY + sy, i % 2 ? 1.3 : 1.8, 0, Math.PI * 2);
     ctx.fill();
-  }
-  ctx.restore();
-  paintOval(ctx, windowX - 14, windowY - 8, 12, 11, PALETTE.cream, PALETTE.straw, 6, { lump: 0.1 });
-  ctx.save();
-  ctx.lineWidth = 12;
-  ctx.strokeStyle = PALETTE.woodLight;
-  traceOval(ctx, windowX, windowY, windowR + 10, windowR + 8, 5, 0.045);
-  ctx.stroke();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = PALETTE.ink;
-  traceOval(ctx, windowX, windowY, windowR + 10, windowR + 8, 5, 0.045);
-  ctx.stroke();
+  });
   ctx.restore();
 
-  // A short shelf of clay jars, high on the left so the bench stays clear.
-  ctx.fillStyle = PALETTE.cocoa;
-  ctx.fillRect(18, 168, 132, 8);
-  paintOval(ctx, 48, 150, 14, 18, PALETTE.cream, PALETTE.goldDeep, 2, { lump: 0.07 });
-  paintOval(ctx, 86, 148, 16, 20, PALETTE.pine, PALETTE.pineDeep, 3, { lump: 0.07 });
-  paintOval(ctx, 120, 152, 12, 15, PALETTE.holly, PALETTE.hollyDeep, 4, { lump: 0.08 });
+  paintOval(ctx, 86, 156, 78, 7, PALETTE.cocoa, PALETTE.ink, 2, { lump: 0.08, boil: false, highlight: false });
+  paintOval(ctx, 46, 142, 15, 20, PALETTE.cream, PALETTE.goldDeep, 2, { lump: 0.1, boil: false });
+  paintOval(ctx, 84, 138, 17, 22, PALETTE.pine, PALETTE.pineDeep, 3, { lump: 0.09, boil: false });
+  paintOval(ctx, 118, 144, 13, 16, PALETTE.holly, PALETTE.hollyDeep, 4, { lump: 0.11, boil: false });
+  paintOval(ctx, 46, 128, 8, 5, PALETTE.straw, PALETTE.goldDeep, 8, { lump: 0.1, boil: false, grain: false });
+}
+
+export function drawVignette(ctx, w, h) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(36, 24, 20, 0.22)';
+  ctx.fillRect(0, 0, w, 14);
+  ctx.fillRect(0, h - 16, w, 16);
+  ctx.fillRect(0, 0, 12, h);
+  ctx.fillRect(w - 12, 0, 12, h);
+  const corners = [[0, 0], [w, 0], [0, h], [w, h]];
+  corners.forEach(([x, y]) => {
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = PALETTE.cocoa;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * 0.28, h * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
 }
 
 function roomLayer(w, h, dpr) {
@@ -96,26 +92,28 @@ function roomLayer(w, h, dpr) {
 }
 
 export function drawWorkshop(ctx, w, h, time, dpr) {
+  setClayFrame(time);
   ctx.drawImage(roomLayer(w, h, dpr), 0, 0, w, h);
   drawLights(ctx, w, time);
 }
 
 function drawLights(ctx, w, time) {
   ctx.save();
-  ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = PALETTE.cocoa;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(0, 26);
-  for (let x = 0; x <= w; x += 24) {
-    ctx.lineTo(x, 26 + Math.sin(x * 0.045) * 7);
+  ctx.moveTo(0, 28);
+  for (let x = 0; x <= w; x += 28) {
+    ctx.lineTo(x, 28 + Math.sin(x * 0.04) * 6);
   }
   ctx.stroke();
-  const colors = [PALETTE.holly, PALETTE.gold, PALETTE.pine, PALETTE.cream, PALETTE.beet];
-  for (let i = 0, x = 34; x < w - 10; x += 70, i += 1) {
-    const y = 34 + Math.sin(x * 0.045) * 7;
-    const dark = Math.floor(time / 180 + i) % 6 === 0;
-    paintOval(ctx, x, y, 8, 10, dark ? PALETTE.cocoa : colors[i % colors.length], PALETTE.ink, i + 2, {
-      lump: 0.14,
+  const colors = [PALETTE.holly, PALETTE.gold, PALETTE.pine, PALETTE.cream, PALETTE.clay];
+  for (let i = 0, x = 36; x < w - 8; x += 74, i += 1) {
+    const y = 36 + Math.sin(x * 0.04) * 6;
+    const dark = Math.floor(time / 160 + i) % 7 === 0;
+    paintOval(ctx, x, y + 8, 2, 7, PALETTE.cocoa, PALETTE.ink, i, { lump: 0.1, grain: false, highlight: false, boil: false });
+    paintOval(ctx, x, y, 9, 11, dark ? PALETTE.cocoa : colors[i % colors.length], PALETTE.cocoa, i + 2, {
+      lump: 0.16,
       grain: false,
     });
   }
@@ -132,7 +130,7 @@ function layoutBench(w, h, count, insets) {
   const heightDiv = labelBand > 40 ? 304 : 268;
   const scale = Math.max(0.34, Math.min(1.12, slot / 156, (usableH - 16) / heightDiv));
   const frontY = h - bottom - 2;
-  const backY = frontY - Math.max(34, 62 * scale);
+  const backY = frontY - Math.max(52, 92 * scale);
   const seats = [];
   for (let i = 0; i < count; i += 1) {
     const x = margin + slot * (i + 0.5);
@@ -168,20 +166,31 @@ function drawTable(ctx, w, h, layout) {
     ry: (frontY - backY) / 2,
     sx: 0,
     sy: 4,
-  }, PALETTE.wood, PALETTE.cocoa, 8, { highlight: false });
+  }, PALETTE.wood, PALETTE.cocoa, 8, { highlight: false, boil: false });
 
   ctx.save();
   trace(ctx);
   ctx.clip();
-  ctx.strokeStyle = 'rgba(154, 98, 68, 0.45)';
-  ctx.lineWidth = 3;
-  for (let i = 0; i < 4; i += 1) {
-    const y = backY + 10 + i * ((frontY - backY) / 4);
+  ctx.strokeStyle = 'rgba(60, 36, 28, 0.35)';
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  const gouges = [
+    [0.12, 0.3, 0.28],
+    [0.4, 0.55, 0.18],
+    [0.62, 0.25, 0.22],
+    [0.78, 0.6, 0.14],
+  ];
+  for (const [gx, gy, len] of gouges) {
+    const y = backY + gy * (frontY - backY);
     ctx.beginPath();
-    ctx.moveTo(left, y);
-    ctx.quadraticCurveTo(w / 2, y + 4, right, y - 2);
+    ctx.moveTo(left + gx * (right - left), y);
+    ctx.quadraticCurveTo(left + (gx + len * 0.5) * (right - left), y + 3, left + (gx + len) * (right - left), y - 1);
     ctx.stroke();
   }
+  ctx.fillStyle = 'rgba(244, 226, 196, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.32, backY + (frontY - backY) * 0.35, 36, 7, -0.2, 0, Math.PI * 2);
+  ctx.fill();
   const span = right - left;
   for (const crumb of CRUMBS) {
     ctx.fillStyle = crumb.light ? 'rgba(247, 241, 228, 0.55)' : 'rgba(42, 24, 20, 0.28)';
@@ -280,12 +289,12 @@ function drawTag(ctx, text, x, y, maxWidth, you) {
   const label = fitName(ctx, text, maxWidth - 14);
   const width = Math.min(maxWidth, ctx.measureText(label).width + 16);
   const height = 20;
-  ctx.fillStyle = you ? PALETTE.holly : PALETTE.cream;
-  ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 2;
-  traceRoundRect(ctx, x - width / 2, y, width, height, 7);
+  ctx.fillStyle = 'rgba(60, 36, 28, 0.28)';
+  traceRoundRect(ctx, x - width / 2 + 2, y + 2, width, height, 5);
   ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = you ? PALETTE.holly : PALETTE.cream;
+  traceRoundRect(ctx, x - width / 2, y, width, height, you ? 4 : 6);
+  ctx.fill();
   ctx.fillStyle = you ? PALETTE.paper : PALETTE.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -328,6 +337,20 @@ export function drawBenchScene(ctx, w, h, view, time, insets, pops) {
   }
 
   drawTable(ctx, w, h, layout);
+  for (let i = 0; i < count; i += 1) {
+    const spot = layout.seats[i];
+    if (!view.seats[i]) continue;
+    ctx.save();
+    ctx.globalAlpha = 0.32;
+    paintOval(ctx, spot.x + 16 * spot.scale, layout.backY + 5, 34 * spot.scale, 8 * spot.scale, PALETTE.cocoa, PALETTE.ink, i + 4, {
+      lump: 0.12,
+      highlight: false,
+      grain: false,
+      boil: false,
+      shadow: false,
+    });
+    ctx.restore();
+  }
 
   for (let i = 0; i < count; i += 1) {
     const spot = layout.seats[i];
@@ -455,13 +478,21 @@ export function drawTitleCast(ctx, w, h, time, insets) {
 }
 
 export function drawPortrait(ctx, w, h, look, time) {
+  setClayFrame(time);
   ctx.fillStyle = PALETTE.wall;
   ctx.fillRect(0, 0, w, h);
-  for (let x = 0, i = 0; x < w; x += 36, i += 1) {
-    ctx.fillStyle = PLANKS[i % PLANKS.length];
-    ctx.fillRect(x, 0, 38, h);
+  ctx.save();
+  ctx.globalAlpha = 0.3;
+  ctx.strokeStyle = PALETTE.pineDeep;
+  ctx.lineWidth = 1;
+  for (let y = 6; y < h; y += 8) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y + Math.sin(y) * 1.2);
+    ctx.stroke();
   }
-  paintOval(ctx, w / 2, h * 0.86, w * 0.28, 14, PALETTE.cocoa, PALETTE.ink, 2, { lump: 0.05 });
+  ctx.restore();
+  paintOval(ctx, w / 2, h * 0.86, w * 0.28, 12, PALETTE.cocoa, PALETTE.ink, 2, { lump: 0.08, boil: false, highlight: false });
   const scale = Math.min(w / 230, h / 300);
   const chewSlot = time % 2600;
   drawElf(ctx, look, w / 2, h * 0.78, scale, {
@@ -498,9 +529,8 @@ export function drawPodium(ctx, w, h, time, ranked, insets) {
     ctx.fillRect(x - half + 5, top + 6, half * 2, blockH);
     ctx.fillStyle = colors[i] || PALETTE.gold;
     ctx.fillRect(x - half, top, half * 2, blockH);
-    ctx.strokeStyle = PALETTE.ink;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x - half, top, half * 2, blockH);
+    ctx.fillStyle = 'rgba(60, 36, 28, 0.18)';
+    ctx.fillRect(x - half + 3, top + blockH - 8, half * 2 - 6, 6);
 
     const cheer = person.index === ranked[0].index && ranked.filter((row) => row.score === ranked[0].score).length === 1;
     const metrics = drawElf(ctx, person.look, x, top + 14, scale, {

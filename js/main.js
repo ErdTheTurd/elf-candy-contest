@@ -1,6 +1,7 @@
 import { playBite, playBurp, playFinish, playPass, playPop, playStart, playTick, setSound, unlock } from './audio.js';
 import { DEFAULT_LOOK, randomLook, sanitizeLook, sanitizeName } from './catalog.js';
-import { drawBenchScene, drawPortrait, drawPodium, drawTitleCast, drawWorkshop } from './draw-scene.js';
+import { prefersStill, setClayFrame } from './draw-clay.js';
+import { drawBenchScene, drawPortrait, drawPodium, drawTitleCast, drawVignette, drawWorkshop } from './draw-scene.js';
 import { mount, mountKey, sync } from './screens.js';
 import { createLocalTable } from './session.js';
 import { RULES } from './sim.js';
@@ -24,6 +25,9 @@ const rules = pageRules();
 const screen = document.getElementById('screen');
 const stage = document.getElementById('stage');
 const pops = [];
+const crumbs = [];
+const flashes = [];
+let shake = 0;
 let anchors = [];
 let latest = null;
 let mounted = '';
@@ -199,8 +203,15 @@ function frame(now) {
 
 function paint(now, view) {
   const fitted = fit(stage);
-  fitted.ctx.clearRect(0, 0, fitted.w, fitted.h);
-  drawWorkshop(fitted.ctx, fitted.w, fitted.h, now, fitted.dpr);
+  const ctx = fitted.ctx;
+  ctx.clearRect(0, 0, fitted.w, fitted.h);
+  setClayFrame(now);
+  const frame = Math.floor(now / 80);
+  const still = prefersStill();
+  const jx = still ? 0 : ((frame % 3) - 1) * 0.55 + (shake > 0.4 ? ((frame % 2) * 2 - 1) * shake : 0);
+  const jy = still ? 0 : (((frame + 1) % 3) - 1) * 0.4 + (shake > 0.4 ? (((frame >> 1) % 2) * 2 - 1) * shake * 0.6 : 0);
+  ctx.translate(jx, jy);
+  drawWorkshop(ctx, fitted.w, fitted.h, now, fitted.dpr);
   const insets = measure(view.mode);
   if (view.mode === 'title') {
     drawTitleCast(fitted.ctx, fitted.w, fitted.h, now, insets);
@@ -210,13 +221,70 @@ function paint(now, view) {
   } else if (view.mode === 'results' && view.ranked) {
     drawPodium(fitted.ctx, fitted.w, fitted.h, now, view.ranked, insets);
   } else if (view.seats) {
-    const drawn = drawBenchScene(fitted.ctx, fitted.w, fitted.h, view, now, insets, pops);
+    const drawn = drawBenchScene(ctx, fitted.w, fitted.h, view, now, insets, pops);
     anchors = drawn.anchors;
   }
   const stamp = performance.now();
   for (let i = pops.length - 1; i >= 0; i -= 1) {
     if (stamp - pops[i].born > 820) pops.splice(i, 1);
   }
+  drawBits(ctx, stamp);
+  drawVignette(ctx, fitted.w, fitted.h);
+  if (shake > 0.2) shake *= 0.84;
+  else shake = 0;
+}
+
+function drawBits(ctx, now) {
+  ctx.save();
+  for (let i = flashes.length - 1; i >= 0; i -= 1) {
+    const flash = flashes[i];
+    const age = now - flash.born;
+    if (age > 160) {
+      flashes.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = age < 80 ? 0.7 : 0.28;
+    ctx.fillStyle = '#F4E2C4';
+    ctx.beginPath();
+    ctx.ellipse(flash.x, flash.y, 16, 8, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (let i = crumbs.length - 1; i >= 0; i -= 1) {
+    const bit = crumbs[i];
+    const age = now - bit.born;
+    if (age > 700) {
+      crumbs.splice(i, 1);
+      continue;
+    }
+    const t = age / 1000;
+    const x = bit.x + bit.vx * age * 0.12;
+    const y = bit.y + bit.vy * age * 0.12 + t * t * 420;
+    ctx.globalAlpha = age > 500 ? 0.4 : 0.9;
+    ctx.fillStyle = bit.color;
+    ctx.fillRect(x, y, bit.r, bit.r * 0.8);
+  }
+  ctx.restore();
+}
+
+function kick(amount) {
+  shake = Math.min(9, shake + amount);
+}
+
+function burst(x, y, n) {
+  const colors = ['#F4E2C4', '#E0A45A', '#C46B45', '#9E342C'];
+  for (let i = 0; i < n; i += 1) {
+    crumbs.push({
+      x,
+      y,
+      vx: (Math.random() - 0.35) * 3.2,
+      vy: -1.4 - Math.random() * 2.4,
+      born: performance.now(),
+      color: colors[i % colors.length],
+      r: 1.6 + Math.random() * 1.8,
+    });
+  }
+  flashes.push({ x, y: y - 6, born: performance.now() });
 }
 
 function paintPortrait(canvas, look, now) {
@@ -277,13 +345,17 @@ function doEat() {
   const result = state.session.eat();
   if (!result?.accepted) return;
   unlock();
+  const spot = anchors[latest.youSeat] || { x: window.innerWidth / 2, y: window.innerHeight * 0.62, labelX: window.innerWidth / 2, labelY: window.innerHeight * 0.4 };
   if (result.burped) {
     playBurp();
+    kick(8);
+    burst(spot.x, spot.y, 12);
     return;
   }
   if (result.points > 0) {
-    playBite();
-    const spot = anchors[latest.youSeat] || { x: window.innerWidth / 2, y: window.innerHeight * 0.45, labelX: window.innerWidth / 2, labelY: window.innerHeight * 0.4 };
+    playBite(result.points);
+    kick(result.points >= 18 ? 6 : 2.4);
+    burst(spot.x, spot.y, result.points >= 18 ? 9 : 4);
     pops.push({
       text: `+${result.points}`,
       x: spot.labelX ?? spot.x,

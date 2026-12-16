@@ -356,7 +356,7 @@ function openRules(seconds) {
   );
   const list = document.createElement('ul');
   for (const candy of CANDIES) {
-    list.append(el('li', null, `${candy.name} — ${candy.points} pts, ${candy.heft}`));
+    list.append(el('li', null, `${candy.name}, ${candy.points} pts, ${candy.heft}`));
   }
   const close = el('button', 'btn', 'Back to the bench');
   close.type = 'button';

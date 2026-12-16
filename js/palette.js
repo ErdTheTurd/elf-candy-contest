@@ -1,63 +1,63 @@
 /**
- * Kiln & Holly — the only colors in Elf Candy Contest.
- * UI tokens are repeated in css/workshop.css so the first paint matches.
- * Clay bodies and hair are a closed set of doughs, not a separate rainbow.
+ * Five pigments for the Clove & Crumb table.
+ * Everything else is a pressed mix of these, listed in the README.
+ * Cocoa, clay, cream, holly, pine.
  */
 
 export const PALETTE = {
-  ink: '#2A1814',
-  cocoa: '#4A2C22',
-  wood: '#7A4632',
-  woodLight: '#9A6244',
-  clay: '#C47A52',
-  cream: '#F3E2C8',
-  paper: '#F7F1E4',
-  holly: '#C6453C',
-  hollyDeep: '#8C2E28',
-  pine: '#1E5C40',
-  pineDeep: '#143C2C',
-  beet: '#7A3E62',
-  beetDeep: '#5C2C48',
-  gold: '#E2A33A',
-  goldDeep: '#B67B20',
-  night: '#243456',
-  blush: '#E7A394',
-  mint: '#7EBEA4',
-  sugar: '#FFF8EE',
-  straw: '#E2C56A',
-  strawDeep: '#C4A24E',
-  floor: '#3E261E',
-  wall: '#6A3D2C',
+  cocoa: '#3C241C',
+  clay: '#C46B45',
+  cream: '#F4E2C4',
+  holly: '#9E342C',
+  pine: '#245443',
+  ink: '#3C241C',
+  wood: '#8C4E34',
+  woodLight: '#A85C3C',
+  hollyDeep: '#6E241E',
+  pineDeep: '#16382C',
+  beet: '#A85A52',
+  beetDeep: '#7A3832',
+  gold: '#E0A45A',
+  goldDeep: '#B07838',
+  night: '#2A1814',
+  blush: '#D48974',
+  mint: '#8EAA98',
+  sugar: '#F4E2C4',
+  straw: '#E0B06A',
+  strawDeep: '#C48A48',
+  floor: '#241814',
+  wall: '#1C3A30',
+  paper: '#F7EDD8',
 };
 
-export const PLANKS = ['#6A3D2C', '#7A4632', '#623828', '#81503A', '#5E3426'];
+export const PLANKS = ['#1C3A30', '#245443', '#1A332C', '#2A4C40'];
 
 export const SKINS = [
-  { id: 'dough', label: 'Baker dough', color: '#F0C7A4', shade: '#D9A784' },
-  { id: 'peach', label: 'Kiln peach', color: '#E7A88A', shade: '#C98468' },
-  { id: 'tan', label: 'Worktop tan', color: '#C48858', shade: '#A56C40' },
-  { id: 'cocoa', label: 'Cocoa', color: '#8A5338', shade: '#6B3E28' },
-  { id: 'molasses', label: 'Molasses', color: '#5C382C', shade: '#3E241C' },
-  { id: 'olive', label: 'Olive clay', color: '#A3A06A', shade: '#7E7A48' },
-  { id: 'mint', label: 'Mint clay', color: PALETTE.mint, shade: '#5E9E86' },
-  { id: 'plum', label: 'Plum clay', color: '#C48AA8', shade: '#A46A88' },
+  { id: 'dough', label: 'Dough', color: '#F0D2B4', shade: '#D7B090' },
+  { id: 'peach', label: 'Peach', color: '#E4A888', shade: '#C48468' },
+  { id: 'tan', label: 'Clay', color: '#C46B45', shade: '#A05238' },
+  { id: 'cocoa', label: 'Cocoa', color: '#8A5340', shade: '#6B3C2C' },
+  { id: 'molasses', label: 'Molasses', color: '#5C382C', shade: '#3C241C' },
+  { id: 'olive', label: 'Herb', color: '#8A7A58', shade: '#6A5C40' },
+  { id: 'mint', label: 'Felt', color: '#8EAA98', shade: '#6A8874' },
+  { id: 'plum', label: 'Berry', color: '#A85A52', shade: '#864038' },
 ];
 
 export const HAIR_COLORS = [
-  { id: 'ink', label: 'Ink', color: PALETTE.ink, shade: '#140C0A' },
-  { id: 'cocoa', label: 'Cocoa', color: '#6B3E2C', shade: PALETTE.cocoa },
-  { id: 'straw', label: 'Straw', color: PALETTE.straw, shade: PALETTE.strawDeep },
-  { id: 'cream', label: 'Cream', color: PALETTE.cream, shade: '#D7C3A4' },
-  { id: 'holly', label: 'Holly', color: PALETTE.holly, shade: PALETTE.hollyDeep },
-  { id: 'pine', label: 'Pine', color: PALETTE.pine, shade: PALETTE.pineDeep },
+  { id: 'ink', label: 'Cocoa', color: '#3C241C', shade: '#241410' },
+  { id: 'cocoa', label: 'Bark', color: '#6B4034', shade: '#4A2C22' },
+  { id: 'straw', label: 'Butter', color: '#E0B06A', shade: '#C48A48' },
+  { id: 'cream', label: 'Cream', color: '#F4E2C4', shade: '#D7C3A4' },
+  { id: 'holly', label: 'Holly', color: '#9E342C', shade: '#6E241E' },
+  { id: 'pine', label: 'Pine', color: '#245443', shade: '#16382C' },
 ];
 
 export const CLOTH = [
-  { id: 'holly', label: 'Holly', color: PALETTE.holly, shade: PALETTE.hollyDeep },
-  { id: 'pine', label: 'Pine', color: PALETTE.pine, shade: PALETTE.pineDeep },
-  { id: 'beet', label: 'Beet', color: PALETTE.beet, shade: PALETTE.beetDeep },
-  { id: 'gold', label: 'Marigold', color: PALETTE.gold, shade: PALETTE.goldDeep },
-  { id: 'cream', label: 'Cream', color: PALETTE.cream, shade: '#D7C3A4' },
-  { id: 'night', label: 'Night', color: PALETTE.night, shade: '#18243C' },
-  { id: 'cocoa', label: 'Cocoa', color: PALETTE.cocoa, shade: PALETTE.ink },
+  { id: 'holly', label: 'Holly', color: '#9E342C', shade: '#6E241E' },
+  { id: 'pine', label: 'Pine', color: '#245443', shade: '#16382C' },
+  { id: 'beet', label: 'Berry', color: '#A85A52', shade: '#7A3832' },
+  { id: 'gold', label: 'Butter', color: '#E0A45A', shade: '#B07838' },
+  { id: 'cream', label: 'Cream', color: '#F4E2C4', shade: '#D7C3A4' },
+  { id: 'night', label: 'Soot', color: '#4A342C', shade: '#2A1814' },
+  { id: 'cocoa', label: 'Cocoa', color: '#6B4034', shade: '#3C241C' },
 ];

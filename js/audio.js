@@ -55,24 +55,31 @@ export function unlock() {
   }
 }
 
-export function playBite() {
+function crunch(audio, { dur, gain, freq, type = 'bandpass' }) {
+  const src = audio.createBufferSource();
+  src.buffer = noiseBuffer(audio);
+  const filter = audio.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = freq;
+  const amp = audio.createGain();
+  const t = audio.currentTime;
+  amp.gain.setValueAtTime(gain, t);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(filter);
+  filter.connect(amp);
+  amp.connect(audio.destination);
+  src.start();
+  src.stop(t + dur + 0.02);
+}
+
+export function playBite(points = 8) {
   if (!enabled) return;
   try {
     const audio = ac();
-    tone(audio, { type: 'triangle', from: 340, to: 120, dur: 0.07, gain: 0.06 });
-    const src = audio.createBufferSource();
-    src.buffer = noiseBuffer(audio);
-    const filter = audio.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.value = 900;
-    const amp = audio.createGain();
-    amp.gain.setValueAtTime(0.05, audio.currentTime);
-    amp.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.04);
-    src.connect(filter);
-    filter.connect(amp);
-    amp.connect(audio.destination);
-    src.start();
-    src.stop(audio.currentTime + 0.05);
+    const heavy = points >= 18;
+    tone(audio, { type: 'triangle', from: heavy ? 180 : 280, to: 70, dur: heavy ? 0.12 : 0.07, gain: heavy ? 0.07 : 0.05 });
+    crunch(audio, { dur: heavy ? 0.09 : 0.045, gain: heavy ? 0.08 : 0.05, freq: heavy ? 420 : 980 });
+    if (heavy) tone(audio, { type: 'sine', from: 90, to: 48, dur: 0.14, gain: 0.05, delay: 0.02 });
   } catch {
     /* ignore */
   }
@@ -81,7 +88,9 @@ export function playBite() {
 export function playPass() {
   if (!enabled) return;
   try {
-    tone(ac(), { type: 'sine', from: 520, to: 240, dur: 0.08, gain: 0.035 });
+    const audio = ac();
+    tone(audio, { type: 'sine', from: 520, to: 240, dur: 0.08, gain: 0.03 });
+    crunch(audio, { dur: 0.07, gain: 0.04, freq: 1400, type: 'highpass' });
   } catch {
     /* ignore */
   }
@@ -139,6 +148,7 @@ export function playFinish() {
     tone(audio, { type: 'triangle', from: 330, to: 330, dur: 0.12, gain: 0.04 });
     tone(audio, { type: 'triangle', from: 415, to: 415, dur: 0.12, gain: 0.04, delay: 0.12 });
     tone(audio, { type: 'triangle', from: 523, to: 523, dur: 0.18, gain: 0.045, delay: 0.24 });
+    crunch(audio, { dur: 0.35, gain: 0.03, freq: 500, type: 'lowpass' });
   } catch {
     /* ignore */
   }

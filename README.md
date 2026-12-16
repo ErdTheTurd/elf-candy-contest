@@ -39,35 +39,19 @@ Candies, from light to dangerous: sugar pearl, peppermint, gumdrop, cocoa truffl
 
 `?dev=1` adds an **End bout** control. `?dev=1&round=8` shortens that bout (3–90 seconds) without changing the lobby minute.
 
-## Palette — Kiln & Holly
+## Palette
 
-Flat clay colors. No glow, no glass, no extra hues in the UI. Wall planks are the wood family only. Skin and hair are a closed set of doughs in `js/palette.js`.
+Five pigments. Skin, hair, cloth, candy, and the paper scraps are mixes of these, pressed lighter or darker. Nothing outside the set. The hexes live in `js/palette.js` and `css/workshop.css`.
 
-| Token | Hex | Role |
+| Pigment | Hex | Where it sits |
 | --- | --- | --- |
-| ink | `#2A1814` | text, outlines |
-| cocoa | `#4A2C22` | panels, depth |
-| wood | `#7A4632` | table, warm boards |
-| wood light | `#9A6244` | board highlight |
-| clay | `#C47A52` | wall warmth |
-| cream | `#F3E2C8` | plaques, type on dark |
-| paper | `#F7F1E4` | highlights, eye clay |
-| holly | `#C6453C` | titles, Bite, peppermint |
-| holly deep | `#8C2E28` | button thickness |
-| pine | `#1E5C40` | Pass, calm stomach |
-| pine deep | `#143C2C` | pine thickness |
-| beet | `#7A3E62` | gumdrop, third place |
-| beet deep | `#5C2C48` | beet shade |
-| gold | `#E2A33A` | scores, first place, focus |
-| gold deep | `#B67B20` | gold thickness |
-| night | `#243456` | window |
-| blush | `#E7A394` | cheeks |
-| mint | `#7EBEA4` | mint-clay skin |
-| sugar | `#FFF8EE` | pearl, tooth |
-| straw | `#E2C56A` | labels on cocoa, straw hair |
-| floor | `#3E261E` | ground |
+| Cocoa | `#3C241C` | shadows, chalkboard, soot, the night hole |
+| Clay | `#C46B45` | terracotta bodies, the table, the cove |
+| Cream | `#F4E2C4` | paper tags, sugar, dough, the moon |
+| Holly | `#9E342C` | berries, the Bite lump, peppermint |
+| Pine | `#245443` | the felt backdrop, Pass, a calm stomach |
 
-Characters step at about 12 frames a second: bob, chew, and burp holds, with a little squash. `prefers-reduced-motion` drops the idle bob.
+Characters step on twos, about 12 frames a second. Each frame the clay silhouette boils a fraction of a pixel, the way a puppet does between exposures. Bites squash the head. `prefers-reduced-motion` holds the puppet still.
 
 ## Fonts
 
