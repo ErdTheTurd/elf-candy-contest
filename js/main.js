@@ -2,9 +2,12 @@ import { playBite, playBurp, playFinish, playPass, playPop, playStart, playTick,
 import { DEFAULT_LOOK, randomLook, sanitizeLook, sanitizeName } from './catalog.js';
 import { prefersStill, setClayFrame } from './draw-clay.js';
 import { drawBenchScene, drawPortrait, drawPodium, drawTitleCast, drawVignette, drawWorkshop } from './draw-scene.js';
+import { createOnlineTable } from './online.js';
+import { makeRoomCode, normalizeRoomCode, quickPlayCode } from './rooms.js';
 import { mount, mountKey, sync } from './screens.js';
 import { createLocalTable } from './session.js';
 import { RULES } from './sim.js';
+import { connectRoom } from './wire.js';
 
 const ELF_KEY = 'clove-crumb-elf';
 const SOUND_KEY = 'clove-crumb-sound';
@@ -35,6 +38,7 @@ let revealed = 0;
 let announced = null;
 let prevMode = '';
 let celebrated = false;
+let sitTicket = 0;
 
 const state = {
   mode: 'title',
@@ -44,6 +48,10 @@ const state = {
   sound: true,
   best: 0,
   saved: false,
+  roomCode: '',
+  roomStatus: '',
+  roomBad: false,
+  offlineNote: '',
 };
 
 loadStorage();
@@ -54,9 +62,9 @@ const handlers = {
     state.session = null;
     state.mode = 'creator';
   },
-  onSit: () => startTable(),
+  onSit: () => openTable(),
   onBack: () => {
-    state.session = null;
+    dropSession();
     state.mode = 'title';
   },
   onName: (value) => {
@@ -73,14 +81,36 @@ const handlers = {
     state.name = sanitizeName(name);
     state.look = sanitizeLook(state.look);
     saveElf();
-    startTable();
+    openTable();
+  },
+  onSolo: () => startLocal(),
+  onCreate: () => {
+    saveElf();
+    startOnline(makeRoomCode());
+  },
+  onJoin: (raw) => {
+    const clean = normalizeRoomCode(raw);
+    if (!clean) {
+      state.roomStatus = 'That slip needs four marks. No 0, 1, I, or O.';
+      state.roomBad = true;
+      return;
+    }
+    saveElf();
+    startOnline(clean);
+  },
+  onQuick: () => {
+    saveElf();
+    startOnline(quickPlayCode());
   },
   onSkip: () => state.session?.skipLobby(),
   onResculpt: () => {
-    state.session = null;
+    dropSession();
     state.mode = 'creator';
   },
-  onAgain: () => startTable(),
+  onAgain: () => {
+    if (state.session?.again) state.session.again();
+    else startLocal();
+  },
   onEat: () => doEat(),
   onPass: () => doPass(),
   onEnd: () => state.session?.endEarly(),
@@ -92,13 +122,65 @@ const handlers = {
   },
 };
 
-function startTable() {
+function openTable() {
+  dropSession();
+  state.offlineNote = '';
+  state.roomCode = '';
+  state.roomStatus = '';
+  state.roomBad = false;
+  state.mode = 'table';
+}
+
+function dropSession() {
+  sitTicket += 1;
+  const previous = state.session;
+  state.session = null;
+  previous?.leave?.();
+}
+
+function startLocal(note) {
+  dropSession();
+  state.offlineNote = note || '';
+  state.roomCode = '';
+  state.roomStatus = '';
+  state.roomBad = false;
   state.name = sanitizeName(state.name);
   state.look = sanitizeLook(state.look);
   saveElf();
   state.session = createLocalTable({ name: state.name, look: state.look }, rules);
   celebrated = false;
   revealed = 0;
+}
+
+async function startOnline(code) {
+  dropSession();
+  const ticket = sitTicket;
+  state.offlineNote = '';
+  state.roomCode = code;
+  state.roomStatus = 'Lighting the wire…';
+  state.roomBad = false;
+  state.mode = 'table';
+  celebrated = false;
+  revealed = 0;
+  const session = createOnlineTable({ name: state.name, look: state.look }, rules, {
+    roomCode: code,
+    connect: connectRoom,
+  });
+  if (ticket !== sitTicket) {
+    session.leave();
+    return;
+  }
+  state.session = session;
+  const ok = await session.open();
+  if (ticket !== sitTicket) {
+    session.leave();
+    return;
+  }
+  if (!ok) {
+    if (state.session === session) state.session = null;
+    session.leave();
+    startLocal('The wire is down. This bout is you and the house rivals.');
+  }
 }
 
 function saveElf() {
@@ -134,11 +216,18 @@ function currentView(now) {
   view.dev = DEV;
   view.roundMs = rules.roundMs;
   view.newBest = false;
+  view.roomCode = view.roomCode || state.roomCode || '';
+  view.roomStatus = view.roomStatus || state.roomStatus || '';
+  view.roomBad = Boolean(state.roomBad);
+  if (state.offlineNote && !view.online && (view.mode === 'lobby' || view.mode === 'seating')) {
+    view.statusText = state.offlineNote;
+  }
   return view;
 }
 
 function noteResults(view) {
   if (view.mode === 'results') {
+    if (view.provisional) return;
     if (!celebrated) {
       celebrated = true;
       const you = view.ranked.find((row) => row.index === view.youSeat);
@@ -164,6 +253,7 @@ function frame(now) {
   latest = view;
   noteResults(view);
   if (view.mode === 'match' && prevMode !== 'match') playStart();
+  if (!view.seats || (view.revealed || 0) < revealed) revealed = view.seats ? (view.revealed || 0) : 0;
   if (view.seats && view.revealed > revealed) {
     for (let i = Math.max(revealed, 1); i < view.revealed; i += 1) {
       const seat = view.seats[i];
@@ -173,7 +263,6 @@ function frame(now) {
     }
     revealed = view.revealed;
   }
-  if (!view.seats) revealed = 0;
 
   const second = Math.ceil((view.msLeft || 0) / 1000);
   if (view.mode !== prevMode) announced = null;
@@ -182,7 +271,7 @@ function frame(now) {
     if (second <= 5 && second >= 1) playTick();
     if (second === 30 || second === 20 || second === 10 || second <= 5) {
       const you = view.seats[view.youSeat];
-      announce(`${second} seconds. Score ${you.score}. Stomach ${Math.round(you.fullness)} percent.`);
+      if (you) announce(`${second} seconds. Score ${you.score}. Stomach ${Math.round(you.fullness)} percent.`);
     }
   }
   if (view.mode === 'lobby' && (second === 60 || second === 30 || second === 10) && second !== announced) {
@@ -405,6 +494,7 @@ stage.addEventListener('contextmenu', (event) => {
 });
 
 window.addEventListener('pointerdown', () => unlock(), { once: false });
+window.addEventListener('pagehide', () => state.session?.leave?.());
 
 await Promise.race([
   document.fonts.ready,

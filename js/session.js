@@ -19,8 +19,9 @@ import { RULES, project, rankSeats } from './sim.js';
  * shared seed plus the input log. The host is the only one that runs AI,
  * and it broadcasts those inputs like any other seat.
  *
- * GitHub Pages cannot host the relay. A free PeerJS broker, a PartyKit
- * room, or a small Cloudflare Durable Object can carry the messages.
+ * createOnlineTable in online.js is that relay. It speaks Supabase
+ * Realtime on elf-candy-contest:<room>. createLocalTable stays the solo
+ * bout, including when the wire is down.
  */
 
 const SEAT_EVERY = 200;

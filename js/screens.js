@@ -9,7 +9,7 @@ function el(tag, className, text) {
 }
 
 export function mountKey(mode) {
-  if (mode === 'title' || mode === 'creator' || mode === 'results') return mode;
+  if (mode === 'title' || mode === 'creator' || mode === 'results' || mode === 'table') return mode;
   if (mode === 'lobby' || mode === 'seating') return 'lobby';
   return 'match';
 }
@@ -32,6 +32,7 @@ export function mount(root, view, handlers) {
   root.replaceChildren();
   if (view.mode === 'title') mountTitle(root, view, handlers);
   else if (view.mode === 'creator') mountCreator(root, view, handlers);
+  else if (view.mode === 'table') mountTable(root, view, handlers);
   else if (view.mode === 'results') mountResults(root, view, handlers);
   else if (view.mode === 'lobby' || view.mode === 'seating') mountLobby(root, view, handlers);
   else mountMatch(root, view, handlers);
@@ -148,6 +149,84 @@ function mountCreator(root, view, handlers) {
   root.append(screen);
 }
 
+function roomSlip(code) {
+  const slip = el('div', 'room-slip');
+  slip.id = 'room-slip';
+  slip.hidden = !code;
+  const codeNode = el('p', 'room-code', code || '');
+  codeNode.id = 'room-code';
+  const pass = el('button', 'btn gold small', 'Pass the slip');
+  pass.id = 'pass-slip';
+  pass.type = 'button';
+  pass.addEventListener('click', async () => {
+    const text = codeNode.textContent || '';
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      pass.textContent = 'Slip passed';
+    } catch {
+      pass.textContent = 'Read it across';
+    }
+  });
+  slip.append(el('p', 'eyebrow', 'Room slip'), codeNode, pass);
+  return slip;
+}
+
+function mountTable(root, view, handlers) {
+  const screen = el('div', 'title-screen table-screen');
+  const block = el('div', 'title-block');
+  const plaque = el('div', 'plaque');
+  plaque.append(
+    el('p', 'eyebrow', 'Where you sit'),
+    el('h2', 'display', 'Pull up a stool'),
+    el('p', 'deck', 'Open a room, join a slip, or chew against the house.'),
+  );
+  const join = el('form', 'join-row');
+  const input = document.createElement('input');
+  input.id = 'room-join';
+  input.className = 'code-input';
+  input.maxLength = 6;
+  input.placeholder = 'Code';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('aria-label', 'Room code');
+  const joinBtn = el('button', 'btn pine', 'Join');
+  joinBtn.id = 'join-room';
+  joinBtn.type = 'submit';
+  join.addEventListener('submit', (event) => {
+    event.preventDefault();
+    handlers.onJoin(input.value);
+  });
+  join.append(input, joinBtn);
+  const actions = el('div', 'actions');
+  const open = el('button', 'btn', 'Open a room');
+  open.id = 'open-room';
+  open.type = 'button';
+  open.addEventListener('click', handlers.onCreate);
+  const quick = el('button', 'btn gold', 'Quick play');
+  quick.id = 'quick-play';
+  quick.type = 'button';
+  quick.addEventListener('click', handlers.onQuick);
+  const solo = el('button', 'btn pine', 'Just this bench');
+  solo.id = 'solo-bench';
+  solo.type = 'button';
+  solo.addEventListener('click', handlers.onSolo);
+  actions.append(open, quick, solo);
+  const status = el('p', 'room-status', view.roomStatus || '');
+  status.id = 'room-status';
+  if (view.roomBad) status.classList.add('is-bad');
+  const back = el('button', 'btn small pine', 'Back');
+  back.type = 'button';
+  back.addEventListener('click', handlers.onBack);
+  const hint = el('p', 'hint', 'Four marks. No 0, 1, I, or O.');
+  if (view.busy) [open, quick, solo, joinBtn, input].forEach((node) => {
+    node.disabled = true;
+  });
+  block.append(plaque, roomSlip(view.roomCode), join, hint, actions, status, back);
+  screen.append(block, soundButton(view.sound, handlers.onSound));
+  root.append(screen);
+}
+
 function mountLobby(root, view, handlers) {
   const screen = el('div', 'lobby');
   const block = el('div', 'title-block');
@@ -157,6 +236,7 @@ function mountLobby(root, view, handlers) {
   const status = el('p', 'status', 'Empty stools become rivals when the minute ends.');
   status.id = 'status';
   plaque.append(el('p', 'eyebrow', 'Clove & Crumb'), timer, status);
+  if (view.roomCode) plaque.append(roomSlip(view.roomCode));
   if (view.best > 0) plaque.append(el('p', 'best', `Best at this bench: ${view.best}`));
   const skip = el('button', 'btn gold', 'Skip the wait');
   skip.id = 'skip-wait';
@@ -223,6 +303,11 @@ function mountMatch(root, view, handlers) {
     end.addEventListener('click', handlers.onEnd);
     controls.append(end);
   }
+  if (view.roomCode) {
+    const pin = roomSlip(view.roomCode);
+    pin.classList.add('slip-pin');
+    screen.append(pin);
+  }
   screen.append(hud, banner, controls, soundButton(view.sound, handlers.onSound));
   root.append(screen);
 }
@@ -265,12 +350,18 @@ function mountResults(root, view, handlers) {
   edit.addEventListener('click', handlers.onResculpt);
   actions.append(again, edit);
   card.append(list, actions);
+  if (view.roomCode) {
+    const pin = roomSlip(view.roomCode);
+    pin.classList.add('slip-pin');
+    screen.append(pin);
+  }
   screen.append(card, soundButton(view.sound, handlers.onSound));
   root.append(screen);
 }
 
 function headline(view) {
-  const top = view.ranked[0];
+  const top = view.ranked && view.ranked[0];
+  if (!top) return 'The bench is still settling';
   const tied = view.ranked.filter((row) => row.score === top.score);
   if (tied.length > 1) return 'The bench calls it a tie';
   if (top.index === view.youSeat) return 'You take the bench';
@@ -278,6 +369,19 @@ function headline(view) {
 }
 
 export function sync(view) {
+  const slip = document.getElementById('room-slip');
+  const code = document.getElementById('room-code');
+  if (code) code.textContent = view.roomCode || '';
+  if (slip) slip.hidden = !view.roomCode;
+  const roomStatus = document.getElementById('room-status');
+  if (roomStatus) {
+    roomStatus.textContent = view.roomStatus || '';
+    roomStatus.classList.toggle('is-bad', Boolean(view.roomBad));
+  }
+  for (const id of ['open-room', 'quick-play', 'solo-bench', 'join-room', 'room-join']) {
+    const node = document.getElementById(id);
+    if (node) node.disabled = Boolean(view.busy);
+  }
   const sound = document.querySelector('#screen .sound');
   if (sound) {
     sound.textContent = view.sound ? 'Sound on' : 'Sound off';
@@ -292,9 +396,12 @@ export function sync(view) {
   }
   const status = document.getElementById('status');
   if (status) {
-    status.textContent = view.mode === 'seating'
-      ? 'Rivals are taking the empty stools.'
-      : 'Empty stools become rivals when the minute ends.';
+    if (view.statusText) status.textContent = view.statusText;
+    else {
+      status.textContent = view.mode === 'seating'
+        ? 'Rivals are taking the empty stools.'
+        : 'Empty stools become rivals when the minute ends.';
+    }
   }
   const skip = document.getElementById('skip-wait');
   if (skip) skip.textContent = view.mode === 'lobby' ? 'Skip the wait' : 'Start the bout';
@@ -353,6 +460,7 @@ function openRules(seconds) {
     el('p', null, 'Each bite fills your stomach. It digests when you pause. Fill it to the top and you burp: that bite does not count, and you freeze.'),
     el('p', null, 'Pass a candy that will not fit. Passing takes a moment.'),
     el('p', null, 'Four stools. Empty ones are filled by rivals when the lobby minute ends. Most points take the bench.'),
+    el('p', null, 'Open a room and pass the slip, or sit Quick play in the same three minutes. If the wire is down, the house rivals still sit.'),
   );
   const list = document.createElement('ul');
   for (const candy of CANDIES) {
