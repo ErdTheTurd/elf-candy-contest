@@ -29,7 +29,7 @@ runs the rules tests in `tests/sim.test.js` and the room-slip tests in `tests/ro
 ## How a bout works
 
 1. Make an elf, or sit back down with the one saved in this browser. Then choose a room slip or **Just this bench**.
-2. The lobby holds for one minute. Empty stools stay empty until that minute ends, then rivals sit down and the bout starts. A match always starts. Online, every joined elf is already on a stool during that minute.
+2. The lobby holds for one minute. Empty stools stay empty until that minute ends, then rivals sit down and the bout starts. A match always starts. Online, the elves who have a stool are already sitting during that minute. There are four stools.
 3. **Skip the wait** (or press `S`) starts the seating early. During seating, the same control becomes **Start the bout**.
 4. The bout is 30 seconds. Bite what is on your plate. Pass (`P`, the Pass button, or a right-click) if it will not fit. Passing takes a moment and scores nothing.
 5. Fullness digests only while you are not burping. The bite that crosses full scores nothing.
@@ -78,11 +78,11 @@ Broadcast, a few times a second at most, carries:
 - `player` — the sculpt, so the other stools draw your elf
 - `intent` — your bites and passes, batched
 - `state` — the host's bout: phase, seed, roster, ready, match start and end, and each stool's bites, score, and stomach
-- `skip`, `again`, `end`, `need`, `catchup` — start early, sit another bout, dev end, and a missed log
+- `skip`, `again`, `need`, `catchup` — start early, sit another bout, and a missed log
 
 The host is the only one running rival brains. Everyone else folds the host's input log through `project()` in `js/sim.js`. A score on the wire is that same fold, not a number a peer invented. Your own bite shows at once; the other stools catch it on the next state, at most about four times a second.
 
-The lobby still holds for one minute. Empty stools become rivals when it ends. **Skip the wait** (or `S`) starts seating for the whole room. A fifth elf watches and sits the next bout.
+The lobby still holds for one minute. Empty stools become rivals when it ends. **Skip the wait** (or `S`) starts seating for the whole room. A fifth elf watches until a stool is free. **End bout** (`?dev=1`) ends the match only on the host's own screen.
 
 ## Where the session sits
 

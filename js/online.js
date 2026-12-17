@@ -269,8 +269,23 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
     });
   }
 
+  function clock() {
+    return epoch() + clockOffset;
+  }
+
+  function confirmedCount() {
+    let count = 0;
+    for (const input of inputs) if (!pending.has(input.id)) count += 1;
+    return count;
+  }
+
   function takeOver(now) {
-    if (phase === 'match') lastSim = Math.max(0, now - matchStart);
+    if (phase === 'match' && behind && snap && lockedRoster) {
+      frozenT = Math.max(0, Math.min(rules.roundMs, now - matchStart));
+      phase = 'results';
+    } else if (phase === 'match') {
+      lastSim = Math.max(0, now - matchStart);
+    }
     ensureAi();
     phaseEdge = true;
   }
@@ -278,6 +293,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
   function considerHost(now) {
     const next = electHost(members);
     const was = isHost;
+    if (next !== hostId) remoteSeq = -1;
     hostId = next;
     isHost = Boolean(next) && next === clientId;
     if (isHost && !was) takeOver(now);
@@ -292,7 +308,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
       joinedAt: Number(member.joinedAt) || 0,
       ready: Boolean(member.ready),
     }));
-    considerHost(epoch());
+    considerHost(clock());
   }
 
   function handleEvent(message) {
@@ -312,20 +328,12 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
       return;
     }
     if (message.type === 'again') {
-      if (isHost && phase === 'results') openNext(epoch());
-      return;
-    }
-    if (message.type === 'end') {
-      if (isHost && phase === 'match') {
-        const t = Math.max(0, Math.min(rules.roundMs, epoch() - matchStart));
-        stepAi(t);
-        beginResults(t);
-      }
+      if (isHost && phase === 'results') openNext(clock());
       return;
     }
     if (message.type === 'need') {
       if (!isHost || !link) return;
-      const now = epoch();
+      const now = clock();
       if (now - lastCatchup < 1000) return;
       lastCatchup = now;
       link.send({ type: 'catchup', hostId: clientId, inputs, inputCount: inputs.length });
@@ -336,8 +344,9 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
       if (Array.isArray(message.inputs) && message.inputs.length >= inputs.length) {
         inputs = [];
         known = new Set();
+        pending.clear();
         mergeInputs(message.inputs);
-        behind = inputs.length + 1 < Number(message.inputCount || inputs.length);
+        behind = confirmedCount() < Number(message.inputCount || inputs.length);
       }
       return;
     }
@@ -348,7 +357,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
     if (!isHost || phase !== 'match' || !lockedRoster) return;
     const seat = lockedRoster.findIndex((item) => item.clientId === message.clientId);
     if (seat < 0) return;
-    const now = epoch();
+    const now = clock();
     for (const item of message.actions || []) {
       if (!item || known.has(item.id)) continue;
       if (item.action !== 'eat' && item.action !== 'pass') continue;
@@ -364,7 +373,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
 
   function applySkip(id) {
     markReady(id);
-    const now = epoch();
+    const now = clock();
     if (phase === 'lobby') beginSeating(now);
     else if (phase === 'seating' || phase === 'intro') beginMatch(now);
   }
@@ -372,8 +381,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
   function applyState(message) {
     if (isHost) return;
     if (message.hostId && hostId && message.hostId !== hostId) return;
-    if (typeof message.seq === 'number' && message.seq < remoteSeq && message.hostId === hostId) return;
-    if (message.hostId && message.hostId !== hostId) remoteSeq = -1;
+    if (typeof message.seq === 'number' && message.seq < remoteSeq) return;
     if (typeof message.seq === 'number') remoteSeq = message.seq;
     if (Number.isFinite(Number(message.now))) clockOffset = Number(message.now) - epoch();
     const previousSeed = seed;
@@ -387,7 +395,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
     if (nextPhase === 'lobby' || nextPhase === 'seating' || nextPhase === 'intro' || nextPhase === 'match' || nextPhase === 'results') {
       phase = nextPhase;
     }
-    if (phase === 'lobby' && seed !== previousSeed) {
+    if (previousSeed && seed !== previousSeed) {
       inputs = [];
       known = new Set();
       pending.clear();
@@ -415,8 +423,15 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
         inputs = inputs.filter((input) => input.id !== id);
       }
     }
-    snapCount = Number(message.inputCount) || inputs.length;
-    behind = inputs.length + 1 < snapCount;
+    if (phase === 'results') {
+      for (const id of [...pending.keys()]) {
+        known.delete(id);
+        inputs = inputs.filter((input) => input.id !== id);
+      }
+      pending.clear();
+    }
+    snapCount = Number(message.inputCount) || confirmedCount();
+    behind = confirmedCount() < snapCount;
     snap = Array.isArray(message.seats) ? message.seats : null;
     if (behind && link && epoch() - lastCatchup >= 1000) {
       lastCatchup = epoch();
@@ -566,7 +581,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
   }
 
   function render(now) {
-    const clock = isHost ? now : wall();
+    const clock = now;
     if (!connected) {
       return {
         mode: 'table',
@@ -658,6 +673,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
       roomCode,
       online: true,
       hosting: isHost,
+      provisional: behind && !snap,
     };
   }
 
@@ -665,7 +681,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
     if (phase !== 'match' || !lockedRoster) return null;
     const seat = youIndex();
     if (seat < 0) return null;
-    const now = isHost ? epoch() : wall();
+    const now = clock();
     const t = Math.max(0, Math.min(rules.roundMs, now - matchStart));
     const before = project(config(), inputs, t);
     const current = before.seats[seat];
@@ -714,7 +730,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
         }
         connected = true;
         link.send({ type: 'player', clientId, name, look, joinedAt });
-        considerHost(epoch());
+        considerHost(clock());
         phaseEdge = true;
         return true;
       } catch {
@@ -737,7 +753,7 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
     },
     tick(now) {
       if (stopped) return { mode: 'title', seats: null };
-      const stamp = Number.isFinite(now) && options.now ? epoch() : epoch();
+      const stamp = clock();
       if (connected && isHost) hostAdvance(stamp);
       flush(stamp);
       return render(stamp);
@@ -757,15 +773,14 @@ export function createOnlineTable(player, rules = RULES, options = {}) {
     },
     endEarly() {
       if (!connected || !link || phase !== 'match') return;
-      if (isHost) {
-        const t = Math.max(0, Math.min(rules.roundMs, epoch() - matchStart));
-        stepAi(t);
-        beginResults(t);
-      } else link.send({ type: 'end', clientId });
+      if (!isHost) return;
+      const t = Math.max(0, Math.min(rules.roundMs, clock() - matchStart));
+      stepAi(t);
+      beginResults(t);
     },
     again() {
       if (!connected || !link || phase !== 'results') return;
-      if (isHost) openNext(epoch());
+      if (isHost) openNext(clock());
       else link.send({ type: 'again', clientId });
     },
   };

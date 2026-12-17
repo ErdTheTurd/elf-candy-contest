@@ -227,6 +227,7 @@ function currentView(now) {
 
 function noteResults(view) {
   if (view.mode === 'results') {
+    if (view.provisional) return;
     if (!celebrated) {
       celebrated = true;
       const you = view.ranked.find((row) => row.index === view.youSeat);

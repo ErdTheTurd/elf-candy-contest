@@ -22,7 +22,16 @@ export async function connectRoom({
   const name = channelName(roomCode);
   if (!isGameChannel(name)) throw new Error('Refusing a channel outside elf-candy-contest:<room>');
 
-  const { createClient } = await import(SUPABASE_SDK_URL);
+  const deadline = Date.now() + timeoutMs;
+  let importTimer;
+  const sdk = await Promise.race([
+    import(SUPABASE_SDK_URL),
+    new Promise((_, reject) => {
+      importTimer = setTimeout(() => reject(new Error('TIMEOUT')), timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(importTimer));
+  const { createClient } = sdk;
+  timeoutMs = Math.max(1, deadline - Date.now());
   const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     realtime: { params: { eventsPerSecond: 10 } },

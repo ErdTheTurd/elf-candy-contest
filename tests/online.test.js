@@ -160,3 +160,75 @@ test('the next earliest join takes the host when the host leaves', async () => {
   assert.equal(after.seats[1].score, eaten.points);
   assert.equal(after.roomCode, 'ABCD');
 });
+
+test('a follower follows the next host after the old sequence has moved on', async () => {
+  const clock = { t: 4000 };
+  const hub = createHub();
+  const rules = { ...RULES, lobbyMs: 5000, roundMs: 2000 };
+  const shared = { connect: hub.connect, now: () => clock.t, pace: 0, roomCode: 'WXYZ' };
+  const a = createOnlineTable({ name: 'Pippa', look: { hat: 'beret' } }, rules, { ...shared, clientId: 'AAAA', joinedAt: 1 });
+  const b = createOnlineTable({ name: 'Bram', look: { hat: 'toque' } }, rules, { ...shared, clientId: 'BBBB', joinedAt: 2 });
+  const c = createOnlineTable({ name: 'Iva', look: { hat: 'holly' } }, rules, { ...shared, clientId: 'CCCC', joinedAt: 3 });
+  await a.open();
+  await b.open();
+  await c.open();
+  for (let i = 0; i < 8; i += 1) a.tick();
+  b.tick();
+  assert.equal(c.tick().mode, 'lobby');
+  await a.leave();
+  b.skipLobby();
+  b.tick();
+  const follower = c.tick();
+  assert.equal(follower.mode, 'seating');
+  assert.equal(follower.hosting, false);
+  assert.equal(b.tick().hosting, true);
+});
+
+test('the next host keeps the bout on the shared clock', async () => {
+  const clock = { t: 9000 };
+  const hub = createHub();
+  const rules = {
+    ...RULES,
+    lobbyMs: 1000,
+    roundMs: 5000,
+    digestPerSec: 0,
+    eatCooldown: 0,
+    fullnessSlow: 0,
+    passCooldown: 0,
+  };
+  const shared = { connect: hub.connect, pace: 0, roomCode: 'KLMN' };
+  const a = createOnlineTable({ name: 'Pippa', look: {} }, rules, {
+    ...shared, now: () => clock.t, clientId: 'AAAA', joinedAt: 1,
+  });
+  const b = createOnlineTable({ name: 'Bram', look: {} }, rules, {
+    ...shared, now: () => clock.t + 20000, clientId: 'BBBB', joinedAt: 2,
+  });
+  await a.open();
+  await b.open();
+  const { host } = await reachMatch(clock, a, b);
+  assert.equal(host.mode, 'match');
+  await a.leave();
+  const next = b.tick();
+  assert.equal(next.hosting, true);
+  assert.equal(next.mode, 'match');
+  assert.ok(next.msLeft > 1000);
+});
+
+test('a bite the host never accepted is left out of the result', async () => {
+  const clock = { t: 5000 };
+  const { a, b, rules } = pair(clock);
+  await a.open();
+  await b.open();
+  await reachMatch(clock, a, b);
+  const eaten = b.eat();
+  assert.equal(eaten.accepted, true);
+  assert.ok(eaten.points > 0);
+  clock.t += rules.roundMs;
+  a.tick();
+  const guest = b.tick();
+  const host = a.tick();
+  assert.equal(guest.mode, 'results');
+  const bram = (view) => view.ranked.find((row) => row.name === 'Bram').score;
+  assert.equal(bram(guest), bram(host));
+  assert.ok(bram(guest) < eaten.points);
+});
