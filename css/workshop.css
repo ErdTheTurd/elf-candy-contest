@@ -204,6 +204,88 @@ h2.display, h2.winner {
   max-width: min(680px, 96vw);
 }
 
+.table-screen .title-block {
+  margin-top: 28px;
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding-bottom: 18px;
+}
+
+.room-slip {
+  display: inline-block;
+  width: auto;
+  background: var(--cocoa);
+  color: var(--cream);
+  padding: 8px 14px 12px;
+  border-radius: 3px 14px 5px 10px;
+  box-shadow: 3px 4px 0 rgba(36, 24, 20, 0.35);
+  transform: rotate(1.5deg);
+  text-align: center;
+  min-width: 148px;
+}
+
+.plaque .room-slip { margin-top: 10px; }
+
+.room-slip .eyebrow { color: var(--gold); }
+
+.room-code {
+  margin: 0;
+  font-family: Modak, Nunito, sans-serif;
+  font-weight: 400;
+  font-size: 40px;
+  letter-spacing: 0.16em;
+  line-height: 0.9;
+  color: var(--cream);
+}
+
+.room-slip .btn { margin-top: 8px; }
+
+.slip-pin {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  pointer-events: auto;
+  padding: 6px 10px 8px;
+}
+
+.slip-pin .room-code { font-size: 28px; letter-spacing: 0.12em; }
+.slip-pin .btn { display: none; }
+
+.join-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.code-input {
+  width: 6.4em;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-family: Modak, Nunito, sans-serif;
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.room-status {
+  margin: 0;
+  min-height: 1.2em;
+  text-align: center;
+  color: var(--cream);
+  font-weight: 800;
+}
+
+.room-status.is-bad { color: var(--holly); }
+
+.table-screen .hint { color: var(--cream); }
+
+.btn:disabled, .code-input:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
 .hud, .controls, .panel, .portrait-wrap, .ranking-card, .sound, .actions {
   pointer-events: auto;
 }

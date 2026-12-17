@@ -2,7 +2,7 @@
 
 A clay-bench candy bout. Sculpt an original elf, wait at a four-stool table, then click, tap, or press space to eat faster than the rivals. The stomach fills with every bite and digests when you pause. Overfill it and you burp: that bite scores nothing and you freeze for a moment. Highest score takes the bench.
 
-The first version is a static site. One human plays the whole match; empty stools are filled by rivals built from the same sculpting parts. Real online play is a seam in the code, not a server in this repo.
+The site stays static. One human can still play the whole match against rivals built from the same sculpting parts. Two or more can share a room slip; Supabase Realtime carries presence and the bout, and there is still no database in this repo.
 
 ## Play it
 
@@ -24,12 +24,12 @@ Then visit http://localhost:4173
 npm test
 ```
 
-runs the rules tests in `tests/sim.test.js`. There is no build step.
+runs the rules tests in `tests/sim.test.js` and the room-slip tests in `tests/rooms.test.js` and `tests/online.test.js`. There is no build step.
 
 ## How a bout works
 
-1. Make an elf, or sit back down with the one saved in this browser.
-2. The lobby holds for one minute. Empty stools stay empty until that minute ends, then rivals sit down and the bout starts. A match always starts.
+1. Make an elf, or sit back down with the one saved in this browser. Then choose a room slip or **Just this bench**.
+2. The lobby holds for one minute. Empty stools stay empty until that minute ends, then rivals sit down and the bout starts. A match always starts. Online, every joined elf is already on a stool during that minute.
 3. **Skip the wait** (or press `S`) starts the seating early. During seating, the same control becomes **Start the bout**.
 4. The bout is 30 seconds. Bite what is on your plate. Pass (`P`, the Pass button, or a right-click) if it will not fit. Passing takes a moment and scores nothing.
 5. Fullness digests only while you are not burping. The bite that crosses full scores nothing.
@@ -60,27 +60,39 @@ Bundled Latin subsets, SIL Open Font License 1.1. License texts are in `assets/f
 - **Modak** by Ek Type — titles, the bout clock, scores, the Bite button.
 - **Nunito** by The Nunito Project Authors (Vernon Adams, Cyreal, Jacques Le Bailly) — everything you read up close.
 
-## Where multiplayer plugs in
+## Play with someone
 
-The screen talks only to a table session (`js/session.js`):
+After you sculpt an elf, **Pull up a stool** offers four ways to sit:
+
+- **Open a room** writes a four-mark slip (`ABCD`). Pass that code. The channel is `elf-candy-contest:<code>` and nothing else.
+- **Join** types a slip. Marks are the bench alphabet: letters and numbers, no `0`, `1`, `I`, or `O`.
+- **Quick play** sits the slip for the current three-minute window, so two elves who press it in that window share a bench.
+- **Just this bench** is the solo bout. The same thing happens on its own if the wire will not light.
+
+The wire is Supabase Realtime on project `erd-games-multiplayer`. The page loads `@supabase/supabase-js@2.120.0` from jsDelivr. The only key in the client is the publishable key. There is no database table: presence says who is in the room, and broadcast carries the rest.
+
+Presence tracks each elf (`clientId`, name, look, join time, ready). The host is the earliest join, with the smaller client id breaking a tie. If that stool leaves, the next earliest join takes the minute, the rivals, and the clock.
+
+Broadcast, a few times a second at most, carries:
+
+- `player` — the sculpt, so the other stools draw your elf
+- `intent` — your bites and passes, batched
+- `state` — the host's bout: phase, seed, roster, ready, match start and end, and each stool's bites, score, and stomach
+- `skip`, `again`, `end`, `need`, `catchup` — start early, sit another bout, dev end, and a missed log
+
+The host is the only one running rival brains. Everyone else folds the host's input log through `project()` in `js/sim.js`. A score on the wire is that same fold, not a number a peer invented. Your own bite shows at once; the other stools catch it on the next state, at most about four times a second.
+
+The lobby still holds for one minute. Empty stools become rivals when it ends. **Skip the wait** (or `S`) starts seating for the whole room. A fifth elf watches and sits the next bout.
+
+## Where the session sits
+
+The screen talks only to a table session:
 
 - `tick(now)` returns lobby, seating, intro, match, or results
 - `eat()`, `pass()`, `skipLobby()`, `endEarly()`
+- `again()` on an online table, to keep the same slip
 
-`createLocalTable` is the session this build uses. It keeps your elf in seat 0 and, when the minute ends, fills the other stools with rivals. Rival brains (`js/ai.js`) only choose eat, pass, or wait. Those choices become the same input records a remote human would send.
-
-Scores are not messages. `project()` in `js/sim.js` is pure: a seed plus a log of `{ seat, t, action }` always produces the same totals. `t` is milliseconds on the host clock. Digest, cooldowns, and burps all live in that function.
-
-A relay session should return those same view objects and append those same records. Suggested messages:
-
-- `{ type: 'join', clientId, name, look }`
-- `{ type: 'lobby', seed, roster, startsAt }`
-- `{ type: 'start', startedAt }`
-- `{ type: 'input', seat, t, action }`
-
-The host is the only process that should run the rival brains, and it should broadcast those inputs like any other seat. Clients render `project()`. They do not trust a peer's claimed score.
-
-GitHub Pages cannot host that relay. A free PeerJS broker, a PartyKit room, or a small Cloudflare Durable Object can carry the messages. The static client stays as it is; swap `createLocalTable` for a session that speaks the messages above.
+`createLocalTable` in `js/session.js` is the solo bout: your elf in seat 0, rivals when the minute ends. `createOnlineTable` in `js/online.js` returns those same view objects. Room slips and channel names live in `js/rooms.js`. `js/wire.js` is the only file that knows the Supabase URL.
 
 Asset paths are relative (`css/workshop.css`, `js/main.js`, `assets/fonts/…`), so the same files work at `/` on a local server and at `/elf-candy-contest/` on GitHub Pages.
 
@@ -91,7 +103,10 @@ Asset paths are relative (`css/workshop.css`, `js/main.js`, `assets/fonts/…`),
 - `js/catalog.js` — sculpting parts, candies, rival names
 - `js/sim.js` — bout rules
 - `js/ai.js` — rival brains
-- `js/session.js` — lobby and match, the multiplayer seam
+- `js/session.js` — solo lobby and match
+- `js/rooms.js` — room slips, channel names, host election, rival fill
+- `js/online.js` — the online table
+- `js/wire.js` — Supabase Realtime, publishable key only
 - `js/draw-elf.js`, `js/draw-scene.js`, `js/draw-clay.js` — procedural clay, no downloaded art
 - `js/screens.js`, `js/main.js` — screens, input, saving your elf in `localStorage`
 - `js/audio.js` — short synthesized kitchen sounds
